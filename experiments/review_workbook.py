@@ -5,6 +5,8 @@
 Output: review/institution_merges_review.xlsx
   - "Start here"   how to review, with three worked examples
   - "Batch 1".."Batch N"   one sheet per batch of rows, in RANDOM order (seed 7), so a partly finished review is still an unbiased sample
+  - "Dropped merges"   an extra sheet: merges an EARLIER ruleset made (git ref OLD_REF below) that the current rules no longer make.
+                       Same question for the editors; 'Accepted' there means the current rules lost a correct match.
 
 Design choices (agreed with Ekam, 2026-12-02):
   - Every answer is a dropdown, so editors never have to type: "Your decision" (Accepted / Rejected / Not sure) and, only if Rejected,
@@ -18,9 +20,11 @@ The row order and the hidden confidence are saved in the file, so the returned w
 Developed with AI assistance (Claude); see docs/AUTHORSHIP.md.
 """
 import datetime
+import io
 import json
 import os
 import random
+import subprocess
 import sys
 
 import pandas as pd
@@ -84,6 +88,26 @@ merged = table[table.name != table.canonical_name][["name", "canonical_name", "c
 random.Random(SEED).shuffle(merged)
 batches = [merged[i:i + BATCH] for i in range(0, len(merged), BATCH)]
 
+# Merges the OLDER rules made (first normalized table, before the decider fixes) that the current rules no longer make.
+# Editors judge them with the same question ("same institution?"); 'Accepted' here means the new rules lost a good match.
+OLD_REF = "c39b23f"
+old_csv = subprocess.run(["git", "show", f"{OLD_REF}:{TABLE}"], capture_output=True, text=True, encoding="utf-8", check=True).stdout
+old = pd.read_csv(io.StringIO(old_csv))
+root_new = dict(zip(table.name, table.cluster_id))
+dropped = [[r.name, r.canonical_name, r.cluster_id] for r in old.itertuples()
+           if r.name != r.canonical_name and root_new.get(r.name) != root_new.get(r.canonical_name)]
+random.Random(SEED).shuffle(dropped)
+
+INTRO = ("For each row: read the two names, then pick Accepted, Rejected or Not sure in the yellow column. "
+         "If Rejected, pick a reason. Click a link for more context. You may stop at any time.")
+INTRO_DROPPED = ("An EARLIER version of the tool grouped these names together; the newer version no longer does. "
+                 "Same question as before: are the two names the same institution? Pick Accepted, Rejected or Not sure. "
+                 "If Rejected, pick a reason. You may stop at any time.")
+sheets = [(f"Batch {b}", f"Batch {b} of {len(batches)}: did the tool group these names correctly?", INTRO, rows)
+          for b, rows in enumerate(batches, 1)]
+sheets.append(("Dropped merges", f"Extra sheet ({len(dropped)} rows): names an earlier version of the tool grouped, the newer one does not",
+               INTRO_DROPPED, dropped))
+
 # ---------------------------------------------------------------- workbook
 wb = Workbook()
 start = wb.active
@@ -127,15 +151,14 @@ WIDTH = [6, 38, 38, 34, 34, 22, 16, 20, 30, 28, 42]
 DECISIONS = '"Accepted,Rejected,Not sure"'
 WHY = '"Different institution,One is part of the other,Other"'
 
-for b, rows in enumerate(batches, 1):
-    ws = wb.create_sheet(f"Batch {b}")
+for sheet_name, heading, intro, rows in sheets:
+    ws = wb.create_sheet(sheet_name)
     first, last = 6, 5 + len(rows)
     ws.merge_cells("A1:K1")
-    ws["A1"] = f"Batch {b} of {len(batches)}: did the tool group these names correctly?"
+    ws["A1"] = heading
     ws["A1"].font = Font(size=18, bold=True, color=BLUE)
     ws.merge_cells("A2:K2")
-    ws["A2"] = ("For each row: read the two names, then pick Accepted, Rejected or Not sure in the yellow column. "
-                "If Rejected, pick a reason. Click a link for more context. You may stop at any time.")
+    ws["A2"] = intro
     ws["A2"].font = Font(size=13)
     ws["A2"].alignment = Alignment(wrap_text=True, vertical="center")
     ws.row_dimensions[2].height = 40
@@ -213,8 +236,10 @@ info = wb.create_sheet("_info")
 info.append(["generated", datetime.datetime.now().isoformat(timespec="seconds")])
 info.append(["source table", TABLE])
 info.append(["merged names", len(merged)])
+info.append(["dropped merges (older ruleset, git ref)", f"{len(dropped)} from {OLD_REF}"])
 info.append(["batch size", BATCH])
 info.append(["random seed", SEED])
 info.sheet_state = "hidden"
 wb.save(OUT)
-print(f"wrote {OUT}: {len(merged)} merged names in {len(batches)} sheets of up to {BATCH} rows (random order, seed {SEED})")
+print(f"wrote {OUT}: {len(merged)} merged names in {len(batches)} sheets of up to {BATCH} rows (random order, seed {SEED}) "
+      f"+ 1 extra sheet with {len(dropped)} merges the older rules made")
