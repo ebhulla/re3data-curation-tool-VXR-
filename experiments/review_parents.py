@@ -19,7 +19,7 @@ import pandas as pd
 from openpyxl import Workbook
 
 sys.path.insert(0, os.getcwd())
-from experiments.review_lib import add_review_sheet, add_start_sheet, load_repos, load_ror  # noqa: E402
+from experiments.review_lib import add_review_sheet, add_start_sheet, column_guide, load_repos, load_ror  # noqa: E402
 
 SAMPLE = int(sys.argv[1]) if len(sys.argv) > 1 else 300
 BATCH, SEED = 100, 7
@@ -64,6 +64,15 @@ for i in range(n_sheets):
     chunk.sort(key=lambda x: (x[1].lower(), x[0].lower()))          # same parent together inside each sheet
     sheets.append([{"group": p, "first": u, "second": p, "conf": confidence(u, p), "key": p} for u, p, _ in chunk])
 
+LABELS = {"first": "Unit (department, library, centre)", "second": "The institution above it, according to the tool",
+          "ror_first": "ROR record for the unit", "ror_second": "ROR record for the institution", "ror": ror, "repos": repos}
+n_rows = sum(len(s) for s in sheets)
+LAYOUT = [f"Sheets: this page, then Batch 1 to Batch {len(sheets)} (about {n_rows // len(sheets)} rows each, {n_rows} rows in all).",
+          "Each row is ONE unit (a department, library or centre) and the institution the tool placed above it.",
+          "Rows with the same institution above them sit together in a shaded band. Which rows land on which sheet is random, "
+          "so a partly finished review is still a fair sample.",
+          "Only the yellow cells can be changed; the rest is locked so nothing is edited by accident (no password: Review > Unprotect Sheet).",
+          "To see only the rows you have not answered yet, use the arrow on the 'Your decision' heading and tick 'Blanks' only."]
 wb = Workbook()
 add_start_sheet(
     wb, "Checking the tool's work: departments and their institutions",
@@ -78,10 +87,11 @@ add_start_sheet(
     examples=[("Oxford e-Research Centre   /   University of Oxford", "Accepted: a centre of that university", "Accepted"),
               ("Cornell University Library   /   Iowa State University", "Rejected: belongs to a different institution", "Rejected"),
               ("Smithsonian Institution   /   Smithsonian Libraries", "Rejected: not a part of it", "Rejected")],
+    columns=column_guide(LABELS, "A department, library or centre, as it appears in the registry.",
+                         "The institution the tool says the unit belongs to (a main name: the spelling most repositories use)."),
+    layout=LAYOUT,
     footer="You can stop at any time and send the file back. Unfinished sheets are fine. Thank you!")
 
-LABELS = {"first": "Unit (department, library, centre)", "second": "The institution above it, according to the tool",
-          "ror_first": "ROR record for the unit", "ror_second": "ROR record for the institution", "ror": ror, "repos": repos}
 REASONS = ["Not a part of this institution", "Belongs to a different institution", "Other"]
 PROMPT = "Accepted = the second name is the institution the first one belongs to. Rejected = it is not."
 INTRO = ("For each row: is the second name really the institution that the first name belongs to? Pick Accepted, Rejected or Not sure "

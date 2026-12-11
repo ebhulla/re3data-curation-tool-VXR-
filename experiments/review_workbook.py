@@ -26,7 +26,7 @@ from rapidfuzz import fuzz
 
 sys.path.insert(0, os.getcwd())
 from decider import norm  # noqa: E402
-from experiments.review_lib import add_review_sheet, add_start_sheet, load_repos, load_ror  # noqa: E402
+from experiments.review_lib import add_review_sheet, add_start_sheet, column_guide, load_repos, load_ror  # noqa: E402
 
 BATCH = int(sys.argv[1]) if len(sys.argv) > 1 else 100
 SEED = 7
@@ -98,6 +98,17 @@ dropped_list = list(dropped_groups.values())
 random.Random(SEED).shuffle(dropped_list)
 dropped = [row for g in dropped_list for row in g]
 
+LABELS = {"first": "Name in re3data", "second": "The tool grouped it with", "ror_first": "ROR record for the first name",
+          "ror_second": "ROR record for the second name", "ror": ror, "repos": repos}
+n_main = sum(len(s) for s in sheets)
+LAYOUT = [f"Sheets: this page, then Batch 1 to Batch {len(sheets)} (about {n_main // len(sheets)} rows each, {n_main} rows in all), "
+          f"then 'Dropped merges' ({len(dropped)} rows: names an earlier version of the tool grouped, the newer one does not).",
+          "Each row compares ONE spelling with the main name of its group (the spelling most repositories use). "
+          f"The {n_main} rows come from {len(groups)} groups of spellings.",
+          "Rows of the same institution sit together in a shaded band. Groups are shuffled randomly across the sheets, "
+          "so a partly finished review is still a fair sample.",
+          "Only the yellow cells can be changed; the rest is locked so nothing is edited by accident (no password: Review > Unprotect Sheet).",
+          "To see only the rows you have not answered yet, use the arrow on the 'Your decision' heading and tick 'Blanks' only."]
 wb = Workbook()
 add_start_sheet(
     wb, "Checking the tool's work: institution names",
@@ -112,10 +123,11 @@ add_start_sheet(
     examples=[("Universitaet Heidelberg   /   University Heidelberg", "Accepted: same university", "Accepted"),
               ("Cornell University Library   /   Cornell University", "Rejected: one is part of the other", "Rejected"),
               ("Ohio State University   /   Iowa State University", "Rejected: different institution", "Rejected")],
+    columns=column_guide(LABELS, "The spelling as it appears in the registry.",
+                         "The main name of its group: the spelling that most repositories use."),
+    layout=LAYOUT,
     footer="You can stop at any time and send the file back. Unfinished sheets are fine. Thank you!")
 
-LABELS = {"first": "Name in re3data", "second": "The tool grouped it with", "ror_first": "ROR record for the first name",
-          "ror_second": "ROR record for the second name", "ror": ror, "repos": repos}
 REASONS = ["Different institution", "One is part of the other", "Other"]
 PROMPT = "Accepted = same institution. Rejected = not the same. Not sure = you cannot tell."
 INTRO = ("For each row: read the two names, then pick Accepted, Rejected or Not sure in the yellow column. If Rejected, pick a reason. "
