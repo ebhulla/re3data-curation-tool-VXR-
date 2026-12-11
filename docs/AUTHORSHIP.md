@@ -4,12 +4,13 @@ This project was developed with AI assistance (Claude / Claude Code, Anthropic).
 possible, who did what, so that readers can judge the work fairly. Git history is the authoritative log: commits
 made with the assistant carry a `Co-Authored-By: Claude` trailer.
 
-Last updated: 2026-10-27.
+Last updated: 2026-12-11.
 
 ## Written by Ekam
 | File / work | Notes |
 |---|---|
-| `decider.py` | All rule logic: containment, fuzzy threshold, "Wellcome Trust" suffix rule, word-replacement dictionary, stopwords. Debugged by Ekam (including the equal-length `max`/`min` bug). Started from a scaffold with hints provided by the assistant. |
+| `decider.py` | All rule logic: containment, fuzzy threshold, "Wellcome Trust" suffix rule, word-replacement dictionary, stopwords, the tail rule (`tails_differ`), the one-word-swap check (`one_word_swap`, found and fixed by Ekam with hints), and the first version of the unit-word list. Debugged by Ekam (including the equal-length `max`/`min` bug). Started from a scaffold with hints provided by the assistant. The assistant later corrected the unit-word list after checking it against the data (removed "university" and "centre", added "library", "libraries", "group", "press", "partners") and fixed formatting (lint). |
+| `cluster.py` | Blocking (word index and cutoff), union-find clustering, canonical names, parent links, the normalized table. Written and debugged by Ekam with hints (found the blocking-cutoff bug by hand-computing an upper bound). Formatting fixes with autopep8. |
 | `exercises/contrastive_loss.py`, `exercises/online_contrastive_loss.py` | Solutions passing 10/10 and 7/7 tests. Stubs, docstring specs and tests were written by the assistant; the assistant's reference solutions were kept outside the repo. |
 | `summarize_judge.py` | Join and label tables (a skeleton with loading code and TODOs was provided by the assistant). |
 | 30 hand-labeled institution pairs (`data/gold_pairs_30.csv`) | Labeled by Ekam (earlier report). |
@@ -24,6 +25,14 @@ Last updated: 2026-10-27.
 - Model training: `finetune.py` (uses the sentence-transformers Trainer), Slurm job scripts (`slurm_judge.sh`,
   `slurm_finetune.sh`) and the Negishi setup guide.
 - Tests, `docs/cheatsheet.md`, `docs/learning_log.md`, results notes in `docs/`, git/PR handling.
+- **December 2026 additions:** `normalize.py` (the one-command tool: reading, writing the table, report); `review.py` (a stub; Ekam writes
+  `review_flags`); the audit scripts `experiments/audit_sample.py` and `experiments/audit_score.py`; the decider comparison tools
+  `experiments/compare_decider_versions.py` and `experiments/suffix_evidence.py`; the editor review workbooks and their generators
+  (`experiments/review_lib.py`, `experiments/review_workbook.py`, `experiments/review_parents.py`, and the files in `review/`);
+  `experiments/make_poster_figures.py` and the poster figures in `figures/`; `evaluate_clusters.py`; the regression tests
+  `tests/test_decider.py` and `tests/test_normalize.py`; the lint and CI setup (`.flake8`, `.github/workflows/`, `requirements*.txt`);
+  and the documents `README.md`, `docs/workflow_design.md`, `docs/poster_facts.md` and `docs/references.md`.
+- Abstract, resume entry, Expo blurb, weekly updates and messages to the advisor: drafted with the assistant, edited and sent by Ekam.
 - Abstract and report drafts: drafted with the assistant, edited and submitted by Ekam (and, for the team abstract, a colleague).
 
 ## Method note (also relevant for readers)
